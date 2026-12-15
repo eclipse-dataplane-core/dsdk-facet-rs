@@ -17,7 +17,7 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use pkcs8::der::Decode;
 use pkcs8::{ObjectIdentifier, SubjectPublicKeyInfoRef};
-use rsa::RsaPublicKey;
+use rsa::PublicKey as RsaPublicKey;
 use rsa::pkcs8::DecodePublicKey;
 use rsa::traits::PublicKeyParts;
 
@@ -68,8 +68,8 @@ pub fn public_key_to_jwk(
                 .map_err(|e| format!("invalid RSA SubjectPublicKeyInfo: {}", e))?;
             builder
                 .kty(JwkKeyType::Rsa)
-                .n(URL_SAFE_NO_PAD.encode(key.n().to_bytes_be()))
-                .e(URL_SAFE_NO_PAD.encode(key.e().to_bytes_be()))
+                .n(URL_SAFE_NO_PAD.encode(key.n_bytes()))
+                .e(URL_SAFE_NO_PAD.encode(key.e_bytes()))
                 .build()
         }
         KeyFamily::Ec => {
