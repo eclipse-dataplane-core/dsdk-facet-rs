@@ -320,7 +320,12 @@ async fn verifier_rejects_hs256_with_symmetric_jwk() {
     });
     let mut header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
     header.kid = Some("kid".to_string());
-    let forged = jsonwebtoken::encode(&header, &claims(), &jsonwebtoken::EncodingKey::from_secret(secret)).unwrap();
+    let forged = jsonwebtoken::encode(
+        &header,
+        &claims(),
+        &jsonwebtoken::EncodingKey::from_secret(secret).unwrap(),
+    )
+    .unwrap();
 
     let verifier = LocalJwtVerifier::builder()
         .verification_key_resolver(Arc::new(

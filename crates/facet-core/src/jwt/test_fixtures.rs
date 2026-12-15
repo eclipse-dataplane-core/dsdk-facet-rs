@@ -28,8 +28,7 @@ use ed25519_dalek::SigningKey;
 use jsonwebtoken::{EncodingKey, Header, encode};
 use pkcs8::{EncodePrivateKey, EncodePublicKey, LineEnding};
 use rand::RngExt;
-use rsa::rand_core::OsRng as RsaOsRng;
-use rsa::{RsaPrivateKey, RsaPublicKey};
+use rsa::{PrivateKey as RsaPrivateKey, PublicKey as RsaPublicKey};
 use std::sync::Arc;
 
 // ============================================================================
@@ -151,7 +150,7 @@ pub struct RsaKeypair {
 /// Generates an RSA keypair and returns both private and public keys in PKCS#8 PEM format.
 pub fn generate_rsa_keypair_pem() -> Result<RsaKeypair, JwtGenerationError> {
     let bits = 2048;
-    let private_key_obj = RsaPrivateKey::new(&mut RsaOsRng, bits)
+    let private_key_obj = RsaPrivateKey::new(&mut rand::rng(), bits)
         .map_err(|e| JwtGenerationError::GenerationError(format!("Failed to generate RSA key: {}", e)))?;
 
     let private_key = private_key_obj
