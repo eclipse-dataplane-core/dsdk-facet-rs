@@ -71,9 +71,9 @@ async fn test_save_and_get_round_trip() {
     assert_eq!(got.identifier, "id1");
     assert_eq!(got.participant_context, "pc1");
     assert_eq!(got.token, "access");
-    assert_eq!(got.refresh_token, "refresh");
-    assert_eq!(got.expires_at, expiration);
-    assert_eq!(got.refresh_endpoint, "https://example.com/refresh");
+    assert_eq!(got.refresh_token.as_deref(), Some("refresh"));
+    assert_eq!(got.expires_at, Some(expiration));
+    assert_eq!(got.refresh_endpoint.as_deref(), Some("https://example.com/refresh"));
     assert_eq!(got.endpoint, "https://example.com/data");
 }
 
@@ -121,8 +121,8 @@ async fn test_save_upserts_on_duplicate() {
     let got = store.get_token(&pc, "id1").await.unwrap();
 
     assert_eq!(got.token, "new");
-    assert_eq!(got.refresh_token, "new-refresh");
-    assert_eq!(got.expires_at, t2);
+    assert_eq!(got.refresh_token.as_deref(), Some("new-refresh"));
+    assert_eq!(got.expires_at, Some(t2));
     assert_eq!(got.endpoint, "https://new.example.com/data");
 }
 
@@ -167,7 +167,7 @@ async fn test_update_token_preserves_endpoint() {
     let got = store.get_token(&pc, "flow-1").await.unwrap();
 
     assert_eq!(got.token, "new-token");
-    assert_eq!(got.refresh_token, "new-refresh");
+    assert_eq!(got.refresh_token.as_deref(), Some("new-refresh"));
     assert_eq!(got.endpoint, original_endpoint, "endpoint must not change on update");
 }
 
@@ -356,4 +356,69 @@ async fn test_context_isolation_remove_does_not_affect_other_participant() {
         TokenError::TokenNotFound { .. }
     ));
     assert_eq!(store.get_token(&pc2, "provider").await.unwrap().token, "token-p2");
+}
+
+/// A token without renewal data round-trips, and the record omits the renewal fields.
+#[tokio::test]
+async fn test_save_and_get_without_renewal_data() {
+    let vault_client = Arc::new(MemoryVaultClient::new());
+    let store = VaultTokenStore::new(vault_client.clone());
+
+    store
+        .save_token(
+            TokenData::builder()
+                .participant_context("pc1")
+                .participant_id("participant-1")
+                .counter_party_id("counter-party-1")
+                .identifier("id1")
+                .token("access")
+                .endpoint("https://example.com/data")
+                .build(),
+        )
+        .await
+        .unwrap();
+
+    let pc = ParticipantContext::builder().id("pc1").build();
+    let got = store.get_token(&pc, "id1").await.unwrap();
+    assert_eq!(got.token, "access");
+    assert_eq!(got.refresh_token, None);
+    assert_eq!(got.expires_at, None);
+    assert_eq!(got.refresh_endpoint, None);
+    assert_eq!(got.endpoint, "https://example.com/data");
+
+    let json: serde_json::Value =
+        serde_json::from_str(&vault_client.resolve_secret(&pc, "id1").await.unwrap()).unwrap();
+    for field in ["refresh_token", "expires_at", "refresh_endpoint"] {
+        assert!(json.get(field).is_none(), "{field} must be omitted: {json}");
+    }
+}
+
+/// Records written before the renewal fields became optional still deserialize.
+#[tokio::test]
+async fn test_get_record_written_with_all_renewal_fields() {
+    let vault_client = Arc::new(MemoryVaultClient::new());
+    let store = VaultTokenStore::new(vault_client.clone());
+    let pc = ParticipantContext::builder().id("pc1").build();
+
+    let record = serde_json::json!({
+        "participant_id": "participant-1",
+        "counter_party_id": "counter-party-1",
+        "token": "access",
+        "refresh_token": "refresh",
+        "expires_at": "2030-01-01T00:00:00Z",
+        "refresh_endpoint": "https://example.com/refresh",
+        "endpoint": "https://example.com/data"
+    });
+    vault_client
+        .store_secret(&pc, "id1", &record.to_string())
+        .await
+        .unwrap();
+
+    let got = store.get_token(&pc, "id1").await.unwrap();
+    assert_eq!(got.refresh_token.as_deref(), Some("refresh"));
+    assert_eq!(
+        got.expires_at.map(|t| t.to_rfc3339()),
+        Some("2030-01-01T00:00:00+00:00".to_string())
+    );
+    assert_eq!(got.refresh_endpoint.as_deref(), Some("https://example.com/refresh"));
 }

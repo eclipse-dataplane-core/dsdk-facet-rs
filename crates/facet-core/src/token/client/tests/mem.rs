@@ -112,10 +112,15 @@ async fn test_save_token_success() {
         .expect("Failed to retrieve saved token");
     assert_eq!(retrieved.identifier, "provider1", "Identifier should match");
     assert_eq!(retrieved.token, "token123", "Token should match");
-    assert_eq!(retrieved.refresh_token, "refresh123", "Refresh token should match");
-    assert_eq!(retrieved.expires_at, expiration, "Expiration should match");
     assert_eq!(
-        retrieved.refresh_endpoint, "https://example.com/refresh",
+        retrieved.refresh_token.as_deref(),
+        Some("refresh123"),
+        "Refresh token should match"
+    );
+    assert_eq!(retrieved.expires_at, Some(expiration), "Expiration should match");
+    assert_eq!(
+        retrieved.refresh_endpoint.as_deref(),
+        Some("https://example.com/refresh"),
         "Refresh endpoint should match"
     );
     assert_eq!(retrieved.endpoint, "https://example.com/data", "Endpoint should match");
@@ -174,9 +179,12 @@ async fn test_save_token_upserts_on_duplicate() {
     // Verify the token was updated to new values
     let retrieved = store.get_token(&pc1, "provider1").await.unwrap();
     assert_eq!(retrieved.token, "new_token");
-    assert_eq!(retrieved.refresh_token, "new_refresh");
-    assert_eq!(retrieved.expires_at, expires_at_2);
-    assert_eq!(retrieved.refresh_endpoint, "https://new.example.com/refresh");
+    assert_eq!(retrieved.refresh_token.as_deref(), Some("new_refresh"));
+    assert_eq!(retrieved.expires_at, Some(expires_at_2));
+    assert_eq!(
+        retrieved.refresh_endpoint.as_deref(),
+        Some("https://new.example.com/refresh")
+    );
     assert_eq!(retrieved.endpoint, "https://new.example.com/data");
 }
 
@@ -457,9 +465,9 @@ async fn test_context_isolation_update() {
             "provider",
             RefreshedTokenData {
                 token: updated_p1.token,
-                refresh_token: updated_p1.refresh_token,
-                expires_at: updated_p1.expires_at,
-                refresh_endpoint: updated_p1.refresh_endpoint,
+                refresh_token: updated_p1.refresh_token.unwrap(),
+                expires_at: updated_p1.expires_at.unwrap(),
+                refresh_endpoint: updated_p1.refresh_endpoint.unwrap(),
             },
         )
         .await
@@ -497,9 +505,9 @@ async fn test_context_isolation_update() {
             "provider",
             RefreshedTokenData {
                 token: update_p3.token,
-                refresh_token: update_p3.refresh_token,
-                expires_at: update_p3.expires_at,
-                refresh_endpoint: update_p3.refresh_endpoint,
+                refresh_token: update_p3.refresh_token.unwrap(),
+                expires_at: update_p3.expires_at.unwrap(),
+                refresh_endpoint: update_p3.refresh_endpoint.unwrap(),
             },
         )
         .await;
@@ -558,4 +566,30 @@ async fn test_context_isolation_remove() {
 
     // Verify p2's token still exists after p3 tries to remove a non-existent token
     assert_eq!(store.get_token(&pc2, "provider").await.unwrap().token, "token_p2");
+}
+
+/// A token without renewal data round-trips through the memory store.
+#[tokio::test]
+async fn test_save_and_get_without_renewal_data() {
+    let store = MemoryTokenStore::new();
+    store
+        .save_token(
+            TokenData::builder()
+                .participant_context("participant1")
+                .participant_id("participant-1")
+                .counter_party_id("counter-party-1")
+                .identifier("provider")
+                .token("access")
+                .endpoint("https://example.com/data")
+                .build(),
+        )
+        .await
+        .unwrap();
+
+    let pc = ParticipantContext::builder().id("participant1").build();
+    let got = store.get_token(&pc, "provider").await.unwrap();
+    assert_eq!(got.token, "access");
+    assert_eq!(got.refresh_token, None);
+    assert_eq!(got.expires_at, None);
+    assert_eq!(got.refresh_endpoint, None);
 }

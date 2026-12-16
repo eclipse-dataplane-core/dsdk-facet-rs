@@ -67,10 +67,10 @@ struct TokenRecord {
     counter_party_id: String,
     identifier: String,
     token: String,
-    refresh_token: String,
-    refresh_endpoint: String,
+    refresh_token: Option<String>,
+    refresh_endpoint: Option<String>,
     endpoint: String,
-    expires_at: DateTime<Utc>,
+    expires_at: Option<DateTime<Utc>>,
     last_accessed: DateTime<Utc>,
 }
 
@@ -98,9 +98,9 @@ impl TokenStore for MemoryTokenStore {
             .counter_party_id(record.counter_party_id.clone())
             .identifier(record.identifier.clone())
             .token(record.token.clone())
-            .refresh_token(record.refresh_token.clone())
-            .expires_at(record.expires_at)
-            .refresh_endpoint(record.refresh_endpoint.clone())
+            .maybe_refresh_token(record.refresh_token.clone())
+            .maybe_expires_at(record.expires_at)
+            .maybe_refresh_endpoint(record.refresh_endpoint.clone())
             .endpoint(record.endpoint.clone())
             .build();
 
@@ -147,9 +147,9 @@ impl TokenStore for MemoryTokenStore {
         let now = self.clock.now();
         tokens.entry(key).and_modify(|record| {
             record.token = data.token;
-            record.refresh_token = data.refresh_token;
-            record.expires_at = data.expires_at;
-            record.refresh_endpoint = data.refresh_endpoint;
+            record.refresh_token = Some(data.refresh_token);
+            record.expires_at = Some(data.expires_at);
+            record.refresh_endpoint = Some(data.refresh_endpoint);
             record.last_accessed = now;
         });
 

@@ -681,3 +681,71 @@ async fn test_multiple_tokens_independent_refresh() {
     let result2 = token_api.get_token(&pc, "token2", "owner1").await.unwrap();
     assert_eq!(result2.token, "token2");
 }
+
+fn token_without_renewal(expires_at: Option<chrono::DateTime<Utc>>) -> TokenData {
+    TokenData::builder()
+        .participant_context("participant1")
+        .participant_id("participant-1")
+        .counter_party_id("counter-party-1")
+        .identifier("identifier1")
+        .token("non_renewable_token")
+        .maybe_expires_at(expires_at)
+        .endpoint("https://example.com/data")
+        .build()
+}
+
+fn api_without_refresh(token: TokenData) -> TokenClientApi {
+    let mut lock_manager = MockLockManager::new();
+    lock_manager.expect_lock().never();
+
+    let mut token_store = MockTokenStore::new();
+    token_store
+        .expect_get_token()
+        .once()
+        .returning(move |_, _| Ok(token.clone()));
+    token_store.expect_update_token().never();
+
+    let mut token_client = MockTokenClient::new();
+    token_client.expect_refresh_token().never();
+
+    TokenClientApi::builder()
+        .lock_manager(Arc::new(lock_manager))
+        .token_store(Arc::new(token_store))
+        .token_client(Arc::new(token_client))
+        .clock(Arc::new(MockClock::new(Utc::now())))
+        .build()
+}
+
+/// A token stored without an expiry is served as-is and never refreshed.
+#[tokio::test]
+async fn test_get_token_without_expiry_is_not_refreshed() {
+    let token_api = api_without_refresh(token_without_renewal(None));
+    let pc = ParticipantContext::builder().id("participant1").build();
+
+    let result = token_api.get_token(&pc, "identifier1", "owner1").await.unwrap();
+    assert_eq!(result.token, "non_renewable_token");
+    assert_eq!(result.endpoint, "https://example.com/data");
+}
+
+/// A token with an expiry but no renewal data is served while it is still valid.
+#[tokio::test]
+async fn test_get_token_valid_without_refresh_token_is_returned() {
+    let token_api = api_without_refresh(token_without_renewal(Some(Utc::now() + TimeDelta::seconds(3600))));
+    let pc = ParticipantContext::builder().id("participant1").build();
+
+    let result = token_api.get_token(&pc, "identifier1", "owner1").await.unwrap();
+    assert_eq!(result.token, "non_renewable_token");
+}
+
+/// An expired token without renewal data cannot be refreshed: `Expired`, and no refresh attempt.
+#[tokio::test]
+async fn test_get_token_expired_without_refresh_token_returns_expired() {
+    let token_api = api_without_refresh(token_without_renewal(Some(Utc::now() - TimeDelta::seconds(10))));
+    let pc = ParticipantContext::builder().id("participant1").build();
+
+    let result = token_api.get_token(&pc, "identifier1", "owner1").await;
+    assert!(
+        matches!(result, Err(TokenError::Expired { ref identifier }) if identifier == "identifier1"),
+        "expected Expired, got {result:?}"
+    );
+}

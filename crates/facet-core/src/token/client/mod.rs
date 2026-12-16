@@ -61,12 +61,17 @@ impl TokenClientApi {
         // Capture endpoint now — it does not change during refresh
         let endpoint = data.endpoint.clone();
 
-        // Check token validity
-        if !self.needs_refresh(data.expires_at) {
+        // A token without an expiry never needs a refresh; neither does one that is still valid.
+        if !data.expires_at.is_some_and(|expires_at| self.needs_refresh(expires_at)) {
             return Ok(TokenResult {
                 token: data.token,
                 endpoint,
             });
+        }
+
+        // An expiring token can only be refreshed when the counterparty sent renewal data.
+        if data.refresh_token.is_none() || data.refresh_endpoint.is_none() {
+            return Err(TokenError::expired(identifier));
         }
 
         // Token is expiring, acquire lock for refresh
@@ -85,16 +90,19 @@ impl TokenClientApi {
             .identifier(data.participant_id)
             .build();
 
-        let token = if self.needs_refresh(data.expires_at) {
+        let token = if data.expires_at.is_some_and(|expires_at| self.needs_refresh(expires_at)) {
             // Token still expired after recheck, perform refresh
+            let (Some(refresh_token), Some(refresh_endpoint)) = (&data.refresh_token, &data.refresh_endpoint) else {
+                return Err(TokenError::expired(identifier));
+            };
             let refreshed_data = self
                 .token_client
                 .refresh_token(
                     &pc,
                     &data.counter_party_id,
                     &data.token,
-                    &data.refresh_token,
-                    &data.refresh_endpoint,
+                    refresh_token,
+                    refresh_endpoint,
                 )
                 .await?;
             let token = refreshed_data.token.clone();
@@ -191,9 +199,13 @@ pub struct TokenData {
     pub participant_id: String,
     pub counter_party_id: String,
     pub token: String,
-    pub refresh_token: String,
-    pub expires_at: chrono::DateTime<Utc>,
-    pub refresh_endpoint: String,
+    /// The refresh token, when the counterparty supports token renewal. Without one the token is
+    /// served until it expires and is never refreshed.
+    pub refresh_token: Option<String>,
+    /// When the token expires. A token without an expiry is never refreshed.
+    pub expires_at: Option<chrono::DateTime<Utc>>,
+    /// The endpoint to refresh the token at, when the counterparty supports token renewal.
+    pub refresh_endpoint: Option<String>,
     /// The URL of the data endpoint this token grants access to.
     pub endpoint: String,
 }
@@ -207,7 +219,10 @@ impl std::fmt::Debug for TokenData {
             .field("participant_id", &self.participant_id)
             .field("counter_party_id", &self.counter_party_id)
             .field("token", &crate::token::manager::REDACTED)
-            .field("refresh_token", &crate::token::manager::REDACTED)
+            .field(
+                "refresh_token",
+                &self.refresh_token.as_ref().map(|_| crate::token::manager::REDACTED),
+            )
             .field("expires_at", &self.expires_at)
             .field("refresh_endpoint", &self.refresh_endpoint)
             .field("endpoint", &self.endpoint)
