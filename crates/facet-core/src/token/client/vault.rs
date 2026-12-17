@@ -24,9 +24,14 @@ struct VaultTokenRecord {
     participant_id: String,
     counter_party_id: String,
     token: String,
-    refresh_token: String,
-    expires_at: DateTime<Utc>,
-    refresh_endpoint: String,
+    // Renewal data is optional: a counterparty may not support token renewal. Records written
+    // before these fields became optional always carry them and still deserialize.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    refresh_token: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    expires_at: Option<DateTime<Utc>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    refresh_endpoint: Option<String>,
     endpoint: String,
 }
 
@@ -99,9 +104,9 @@ impl TokenStore for VaultTokenStore {
             .participant_id(record.participant_id)
             .counter_party_id(record.counter_party_id)
             .token(record.token)
-            .refresh_token(record.refresh_token)
-            .expires_at(record.expires_at)
-            .refresh_endpoint(record.refresh_endpoint)
+            .maybe_refresh_token(record.refresh_token)
+            .maybe_expires_at(record.expires_at)
+            .maybe_refresh_endpoint(record.refresh_endpoint)
             .endpoint(record.endpoint)
             .build())
     }
@@ -149,9 +154,9 @@ impl TokenStore for VaultTokenStore {
             participant_id: current.participant_id.clone(),
             counter_party_id: current.counter_party_id.clone(),
             token: data.token,
-            refresh_token: data.refresh_token,
-            expires_at: data.expires_at,
-            refresh_endpoint: data.refresh_endpoint,
+            refresh_token: Some(data.refresh_token),
+            expires_at: Some(data.expires_at),
+            refresh_endpoint: Some(data.refresh_endpoint),
             endpoint: current.endpoint,
         };
         let updated_json = serde_json::to_string(&updated)

@@ -34,7 +34,7 @@ async fn test_create_token_success() {
         .withf(|data| {
             data.identifier == "test_identifier"
                 && data.token == "test_token"
-                && data.refresh_token == "test_refresh_token"
+                && data.refresh_token.as_deref() == Some("test_refresh_token")
         })
         .returning(|_| Ok(()));
 
@@ -84,9 +84,9 @@ async fn test_create_token_saves_correct_data() {
         .withf(move |data| {
             data.identifier == "service_a"
                 && data.token == "access_token_123"
-                && data.refresh_token == "refresh_token_456"
-                && data.refresh_endpoint == "https://auth.example.com/token"
-                && data.expires_at == expected_expires_at
+                && data.refresh_token.as_deref() == Some("refresh_token_456")
+                && data.refresh_endpoint.as_deref() == Some("https://auth.example.com/token")
+                && data.expires_at == Some(expected_expires_at)
         })
         .returning(|_| Ok(()));
 
@@ -421,7 +421,7 @@ async fn test_create_token_with_special_characters() {
         .withf(|data| {
             data.identifier == "service:prod:api"
                 && data.token.contains("eyJhbGc")
-                && data.refresh_token.contains("eyJhbGc")
+                && data.refresh_token.as_deref().is_some_and(|t| t.contains("eyJhbGc"))
         })
         .returning(|_| Ok(()));
 
@@ -571,7 +571,7 @@ async fn test_create_token_with_empty_refresh_endpoint() {
     token_store
         .expect_save_token()
         .once()
-        .withf(|data| data.refresh_endpoint == "")
+        .withf(|data| data.refresh_endpoint.as_deref() == Some(""))
         .returning(|_| Ok(()));
 
     let token_client = MockTokenClient::new();
@@ -666,9 +666,9 @@ async fn test_create_token_preserves_all_parameters() {
         .withf(move |data| {
             data.identifier == "api_key_123"
                 && data.token == "access_super_secret_123"
-                && data.refresh_token == "refresh_super_secret_456"
-                && data.expires_at == expected_expires_at
-                && data.refresh_endpoint == expected_endpoint
+                && data.refresh_token.as_deref() == Some("refresh_super_secret_456")
+                && data.expires_at == Some(expected_expires_at)
+                && data.refresh_endpoint.as_deref() == Some(expected_endpoint)
         })
         .returning(|_| Ok(()));
 

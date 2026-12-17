@@ -28,6 +28,9 @@ pub enum TokenError {
     #[error("Token not found for identifier: {identifier}")]
     TokenNotFound { identifier: String },
 
+    #[error("Token expired and cannot be renewed for identifier: {identifier}")]
+    Expired { identifier: String },
+
     #[error("Database error: {0}")]
     DatabaseError(String),
 
@@ -47,6 +50,12 @@ pub enum TokenError {
 impl TokenError {
     pub fn token_not_found(identifier: impl Into<String>) -> Self {
         TokenError::TokenNotFound {
+            identifier: identifier.into(),
+        }
+    }
+
+    pub fn expired(identifier: impl Into<String>) -> Self {
+        TokenError::Expired {
             identifier: identifier.into(),
         }
     }
