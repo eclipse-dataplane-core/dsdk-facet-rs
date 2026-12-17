@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.2](https://github.com/eclipse-dataplane-core/dsdk-facet-rs/compare/dsdk-facet-postgres-v0.1.1...dsdk-facet-postgres-v0.1.2) - 2026-12-17
+## [0.2.0](https://github.com/eclipse-dataplane-core/dsdk-facet-rs/compare/dsdk-facet-postgres-v0.1.1...dsdk-facet-postgres-v0.2.0) - 2026-12-17
 
 ### Added
 
