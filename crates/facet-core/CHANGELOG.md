@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2](https://github.com/eclipse-dataplane-core/dsdk-facet-rs/compare/dsdk-facet-core-v0.1.1...dsdk-facet-core-v0.1.2) - 2026-12-17
+
+### Added
+
+- make the JWS typ header of VaultJwtGenerator configurable ([#146](https://github.com/eclipse-dataplane-core/dsdk-facet-rs/pull/146))
+- make token renewal data optional in TokenData ([#145](https://github.com/eclipse-dataplane-core/dsdk-facet-rs/pull/145))
+- *(jwt)* support ECDSA and RSA signing keys alongside Ed25519 ([#134](https://github.com/eclipse-dataplane-core/dsdk-facet-rs/pull/134))
+
+### Other
+
+- *(deps)* bump rsa, ed25519-dalek, jsonwebtoken and pkcs8 together ([#144](https://github.com/eclipse-dataplane-core/dsdk-facet-rs/pull/144))
+
 ## [0.1.1](https://github.com/eclipse-dataplane-core/dsdk-facet-rs/compare/dsdk-facet-core-v0.1.0...dsdk-facet-core-v0.1.1) - 2026-09-30
 
 ### Added
