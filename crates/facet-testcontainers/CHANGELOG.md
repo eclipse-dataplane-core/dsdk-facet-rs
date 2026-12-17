@@ -1,0 +1,18 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.2.0](https://github.com/eclipse-dataplane-core/dsdk-facet-rs/compare/dsdk-facet-testcontainers-v0.1.1...dsdk-facet-testcontainers-v0.2.0) - 2026-12-17
+
+### Added
+
+- *(jwt)* support ECDSA and RSA signing keys alongside Ed25519 ([#134](https://github.com/eclipse-dataplane-core/dsdk-facet-rs/pull/134))
+
+### Other
+
+- cargo update
