@@ -29,7 +29,7 @@ pub use algorithm::{AlgorithmError, HashAlgorithm, KeyFamily, KeyType, RsaPaddin
 pub use did::DidWebVerificationKeyResolver;
 #[cfg(test)]
 pub(crate) use did::{DidDocument, VerificationMethod};
-pub use generator::{DEFAULT_KEY_TYPE_CACHE_TTL, VaultJwtGenerator};
+pub use generator::{ACCESS_TOKEN_TYPE, DEFAULT_KEY_TYPE_CACHE_TTL, DEFAULT_TOKEN_TYPE, VaultJwtGenerator};
 pub use jwk::{Jwk, JwkKeyOperation, JwkKeyType, JwkPublicKeyUse, JwkSet};
 pub use mapping::{
     MemorySigningKeyMappingStore, SigningKeyMapping, SigningKeyMappingError, SigningKeyMappingRepository,

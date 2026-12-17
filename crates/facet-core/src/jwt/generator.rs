@@ -50,9 +50,20 @@ pub struct VaultJwtGenerator {
     #[builder(default = DEFAULT_KEY_TYPE_CACHE_TTL)]
     key_type_cache_ttl: TimeDelta,
 
+    /// The JWS `typ` header of generated tokens. Defaults to [`DEFAULT_TOKEN_TYPE`]; use
+    /// [`ACCESS_TOKEN_TYPE`] for OAuth 2.0 access tokens as defined by RFC 9068.
+    #[builder(default = DEFAULT_TOKEN_TYPE.to_string(), into)]
+    token_type: String,
+
     #[builder(skip)]
     key_types: RwLock<HashMap<String, CachedKeyType>>,
 }
+
+/// Default JWS `typ` header of generated tokens.
+pub const DEFAULT_TOKEN_TYPE: &str = "JWT";
+
+/// JWS `typ` header for OAuth 2.0 access tokens in JWT format (RFC 9068, section 2.1).
+pub const ACCESS_TOKEN_TYPE: &str = "at+jwt";
 
 /// Default lifetime of a cached transit key type.
 pub const DEFAULT_KEY_TYPE_CACHE_TTL: TimeDelta = TimeDelta::minutes(10);
@@ -145,7 +156,7 @@ impl JwtGenerator for VaultJwtGenerator {
         let payload_bytes = serde_json::to_vec(&claims)
             .map_err(|e| JwtGenerationError::GenerationError(format!("Failed to serialize claims: {}", e)))?;
 
-        let header = serde_json::json!({ "alg": algorithm.as_str(), "typ": "JWT", "kid": kid });
+        let header = serde_json::json!({ "alg": algorithm.as_str(), "typ": self.token_type, "kid": kid });
         let header_bytes = serde_json::to_vec(&header)
             .map_err(|e| JwtGenerationError::GenerationError(format!("Failed to serialize header: {}", e)))?;
 

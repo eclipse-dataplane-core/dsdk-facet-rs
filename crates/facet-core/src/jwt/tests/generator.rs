@@ -15,8 +15,8 @@ use crate::context::ParticipantContext;
 use crate::jwt::test_fixtures::{generate_ed25519_keypair_der, generate_ed25519_keypair_pem, generate_rsa_keypair_pem};
 use crate::jwt::transit_key::{MappingTransitKeyResolver, PrefixTransitKeyResolver};
 use crate::jwt::{
-    JwtGenerationError, JwtGenerator, JwtVerifier, KeyFormat, MemorySigningKeyMappingStore, SigningAlgorithm,
-    SigningKeyMapping, SigningKeyMappingRepository, TokenClaims, VaultJwtGenerator,
+    ACCESS_TOKEN_TYPE, JwtGenerationError, JwtGenerator, JwtVerifier, KeyFormat, MemorySigningKeyMappingStore,
+    SigningAlgorithm, SigningKeyMapping, SigningKeyMappingRepository, TokenClaims, VaultJwtGenerator,
 };
 use crate::vault::VaultSigningClient;
 use base64::Engine;
@@ -277,6 +277,34 @@ async fn test_vault_jwt_generator_generates_valid_jwt_structure() {
     assert_eq!(payload["exp"], now + 3600);
     assert!(payload["iat"].is_i64(), "iat should be set");
     assert!(!parts[2].is_empty(), "Signature should not be empty");
+}
+
+#[tokio::test]
+async fn test_vault_jwt_generator_uses_configured_token_type() {
+    let generator = VaultJwtGenerator::builder()
+        .signing_client(Arc::new(MockVaultSigningClient::new("test-key")) as Arc<dyn VaultSigningClient>)
+        .key_resolver(Arc::new(PrefixTransitKeyResolver::builder().prefix("signing").build()))
+        .token_type(ACCESS_TOKEN_TYPE)
+        .build();
+
+    let pc = ParticipantContext::builder()
+        .id("participant-1")
+        .identifier("did:web:example.com")
+        .audience("test-audience")
+        .build();
+    let claims = TokenClaims::builder()
+        .sub("user-123")
+        .aud("test-audience")
+        .exp(Utc::now().timestamp() + 3600)
+        .build();
+
+    let jwt = generator
+        .generate_token(&pc, claims)
+        .await
+        .expect("JWT generation should succeed");
+
+    let header = jsonwebtoken::decode_header(&jwt).expect("Failed to decode header");
+    assert_eq!(header.typ.as_deref(), Some("at+jwt"));
 }
 
 #[tokio::test]
